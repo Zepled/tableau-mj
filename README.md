@@ -39,7 +39,7 @@ Sauvegarde automatique à chaque modification, avec export et import dans un fic
 
 Ouvrez l'adresse du site :
 
-https://TON-NOM.github.io/tableau-mj/
+[https://TON-NOM.github.io/tableau-mj/](https://zepled.github.io/tableau-mj/)
 
 (remplacez TON-NOM par votre nom d'utilisateur GitHub)
 
