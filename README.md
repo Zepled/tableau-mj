@@ -39,7 +39,7 @@ Sauvegarde automatique à chaque modification, avec export et import dans un fic
 
 Ouvrez l'adresse du site :
 
-[https://TON-NOM.github.io/tableau-mj/](https://zepled.github.io/tableau-mj/)
+https://zepled.github.io/tableau-mj/
 
 (remplacez TON-NOM par votre nom d'utilisateur GitHub)
 
@@ -72,7 +72,7 @@ Créer un compte gratuit sur github.com.
 New repository : nom tableau-mj, Public, puis Create repository.
 Add file, puis Upload files : glisser tous les fichiers de ce dossier, puis Commit changes.
 Settings, puis Pages : Source = Deploy from a branch, branche main, dossier / (root), puis Save.
-Après 1 à 10 minutes, le site est disponible à l'adresse https://TON-NOM.github.io/tableau-mj/.
+Après 1 à 10 minutes, le site est disponible à l'adresse https://zepled.github.io/tableau-mj/.
 
 Mettre à jour : renvoyer les fichiers modifiés avec Add file → Upload files → Commit changes, puis ouvrir l'application deux fois.
 
