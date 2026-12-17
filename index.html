@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Tableau du MJ</title>
+<meta name="theme-color" content="#14141a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tableau MJ">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root {
+  --board:#000; --toolbar:#14141A; --card:#1E1F26; --inset:#2A2C36; --border:#4A4D5C;
+  --text:#F2EFE6; --muted:#A4A6B3; --gold:#E0B04B; --player:#2F5E9E; --monster:#8E2F2F;
+  --note:#5C5326; --damage:#FF6B5E; --heal:#63D97C; --shield:#6FB6FF; --warm:#4A3A12;
+}
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+[hidden] { display:none !important; }
+html, body { margin:0; height:100%; background:var(--board); color:var(--text); overflow:hidden;
+  font:16px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior:none; }
+body { display:flex; flex-direction:column; height:100vh; height:100dvh; }
+button, input, textarea, select { font:inherit; color:inherit; }
+
+/* Boutons */
+.chip { min-width:44px; min-height:42px; padding:4px 10px; background:var(--inset); border:1.5px solid var(--border);
+  border-radius:8px; cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; touch-action:manipulation; }
+.chip:active { filter:brightness(1.5); }
+.chip.warm { background:var(--warm); }
+.chip.primary { background:var(--gold); color:#1a1405; border-color:var(--gold); font-weight:700; }
+.chip.green { background:#2E6B3B; }
+.chip.wide { width:100%; }
+.chip.small { font-size:13px; }
+.chip.big { font-size:22px; min-width:52px; min-height:48px; background:var(--card); }
+
+/* Barre d'outils */
+#toolbar { background:var(--toolbar); display:flex; gap:8px; padding:6px 8px; padding-top:calc(6px + env(safe-area-inset-top));
+  padding-left:calc(8px + env(safe-area-inset-left)); overflow-x:auto; flex:none; scrollbar-width:none; }
+#toolbar::-webkit-scrollbar { display:none; }
+#toolbar .chip { flex:none; }
+#banner { background:#5A4410; display:flex; align-items:center; gap:8px; padding:6px 12px; flex:none; }
+#bannerText { flex:1; }
+
+#main { flex:1; min-height:0; display:flex; }
+#area { flex:1; min-width:0; position:relative; }
+#scroller { position:absolute; inset:0; overflow:auto; touch-action:none; overscroll-behavior:none; background:var(--board); }
+#sizer { position:relative; }
+#world { position:absolute; left:0; top:0; transform-origin:0 0; background-size:cover; background-position:center; }
+#links { position:absolute; left:0; top:0; pointer-events:none; z-index:1000000; overflow:visible; }
+#zoombar { position:absolute; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); display:flex; gap:4px; padding:4px;
+  background:var(--toolbar); border:1.5px solid var(--border); border-radius:12px; z-index:50; }
+
+/* Fenêtres */
+.win { position:absolute; background:var(--card); border:1.5px solid var(--border); border-radius:12px; padding:8px;
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; display:flex; flex-direction:column; gap:6px; }
+.win.card { width:250px; }
+.win.token { width:200px; }
+.win.dice { width:260px; border-color:var(--gold); }
+.win.selected { border-color:var(--gold); }
+.win.down { opacity:.65; }
+#world.picking .win.card, #world.picking .win.token { cursor:crosshair; box-shadow:0 0 0 2px rgba(224,176,75,.5); }
+.head { display:flex; align-items:center; background:var(--inset); border:1.5px solid var(--border); border-radius:8px;
+  padding:2px 2px 2px 8px; cursor:grab; gap:2px; }
+.head.player { border-color:var(--player); }
+.head.monster { border-color:var(--monster); }
+.head.note { background:var(--note); border-color:var(--note); }
+.head.dicehead { border-color:var(--gold); color:var(--gold); font-size:19px; }
+.head .title { flex:1; min-width:0; }
+.head .name { font-size:19px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.head .sub { font-size:13px; }
+.head .spacer { flex:1; font-size:19px; }
+.counter { display:flex; align-items:center; background:var(--inset); border-radius:8px; padding:4px; gap:4px; }
+.counter .mid { flex:1; text-align:center; }
+.counter .mid small { display:block; font-size:12px; color:var(--muted); }
+.counter .mid b { font-size:24px; }
+.counter .chip { width:52px; }
+.win.text { padding-bottom:2px; }
+.win.text input.title-input { flex:1; min-width:0; background:transparent; border:0; outline:0; font-weight:700; padding:6px; }
+.win.text textarea { flex:1; min-height:0; resize:none; background:transparent; border:0; outline:0; user-select:text; -webkit-user-select:text;
+  color:var(--text); padding:2px; touch-action:pan-y; }
+.grip { align-self:flex-end; color:var(--muted); font-size:22px; line-height:1; cursor:nwse-resize; padding:0 2px 2px 10px; touch-action:none; }
+.row { display:flex; align-items:center; gap:6px; }
+.row > .grow { flex:1; }
+.stepper { display:flex; align-items:center; gap:6px; }
+.stepper .label { flex:1; font-size:15px; }
+.stepper .val { width:52px; text-align:center; font-size:20px; }
+.dicegrid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+.dicegrid .chip { min-height:50px; font-size:20px; background:var(--warm); }
+.dieview { width:100%; height:96px; display:block; }
+.dicedetail { text-align:center; font-size:14px; color:var(--muted); min-height:20px; }
+select { background:var(--inset); border:1.5px solid var(--border); border-radius:8px; padding:10px 8px; width:100%; min-height:44px; }
+
+/* Historique */
+#history { display:none; width:300px; background:var(--toolbar); flex-direction:column; padding:8px 10px; flex:none; }
+body.hist #history { display:flex; }
+.hist-head h2 { margin:0 0 6px; font-size:20px; color:var(--gold); }
+.hist-actions { display:flex; gap:8px; margin-bottom:6px; }
+#histList { flex:1; overflow:auto; }
+.hl { padding:6px 0; font-size:14px; border-bottom:1px solid #22232b; }
+.hl time { color:var(--muted); margin-right:6px; }
+.hl.none { color:var(--muted); } .hl.dice { color:var(--gold); } .hl.ac { color:var(--shield); }
+.hl.neg { color:var(--damage); } .hl.pos { color:var(--heal); } .hl.undone { text-decoration:line-through; color:var(--muted); }
+@media (max-width: 760px) {
+  #history { position:fixed; inset:0; width:auto; z-index:900; padding-top:calc(8px + env(safe-area-inset-top)); }
+}
+
+/* Boîtes de dialogue */
+.overlay { position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; z-index:2000; padding:12px; }
+.dialog { background:var(--card); border:1.5px solid var(--border); border-radius:14px; padding:16px; width:min(100%,460px); max-height:92vh; overflow:auto; }
+.dialog h2 { margin:0 0 10px; font-size:20px; }
+.dlg-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap; }
+.dialog label.f { display:block; color:var(--muted); font-size:13px; margin-top:8px; }
+.dialog input[type=text], .dialog input[type=number] { width:100%; background:var(--inset); border:1.5px solid var(--border);
+  border-radius:8px; padding:10px; min-height:44px; }
+.dialog .check { display:flex; align-items:center; gap:8px; margin-top:12px; }
+.dialog .check input { width:22px; height:22px; }
+.swatches { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+.swatch { width:36px; height:36px; border-radius:18px; border:3px solid transparent; opacity:.45; cursor:pointer; padding:0; }
+.swatch.on { border-color:#fff; opacity:1; }
+.kinds { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.kinds .chip.on { border-color:var(--gold); }
+.amount { display:flex; justify-content:center; gap:6px; margin:10px 0; align-items:center; }
+.amount input { width:100px !important; text-align:center; font-size:26px; }
+.boardrow { display:flex; gap:6px; margin-bottom:6px; }
+.boardrow .pick { flex:1; justify-content:flex-start; min-height:48px; overflow:hidden; text-overflow:ellipsis; }
+.boardrow .pick.cur { background:var(--warm); }
+.muted { color:var(--muted); font-size:13px; }
+#toast { position:fixed; left:50%; bottom:80px; transform:translateX(-50%); background:#000d; border:1px solid var(--border);
+  padding:10px 16px; border-radius:20px; z-index:3000; max-width:90vw; text-align:center; pointer-events:none; opacity:0; transition:opacity .2s; }
+#toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<div id="toolbar"></div>
+<div id="banner" hidden><span id="bannerText"></span><button class="chip" id="bannerCancel" type="button">🚫 Abandonner</button></div>
+<div id="main">
+  <div id="area">
+    <div id="scroller"><div id="sizer"><div id="world"><svg id="links" xmlns="http://www.w3.org/2000/svg"></svg></div></div></div>
+    <div id="zoombar"></div>
+  </div>
+  <aside id="history">
+    <div class="hist-head"><h2>Historique</h2><div class="hist-actions" id="histActions"></div></div>
+    <div id="histList"></div>
+  </aside>
+</div>
+<div id="toast"></div>
+<input type="file" id="bgFile" accept="image/*" hidden>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+'use strict';
+
+/* ================= Constantes ================= */
+const KIND_DAMAGE = 0, KIND_HEAL = 1, KIND_AC_BONUS = 2, KIND_AC_MALUS = 3;
+const FIELD_NONE = 0, FIELD_HP = 1, FIELD_AC = 2, FIELD_DICE = 3;
+const DICE = [4, 6, 8, 10, 12, 20];
+const NAME_COLORS = ['#F2EFE6', '#FFD54F', '#FF9800', '#FF5252', '#FF6FB5', '#C38BFF', '#64A8FF', '#4DE1E8', '#69DB7C', '#C6E84A'];
+const CARD_W = 250, CARD_H = 340, TOKEN_W = 200, TOKEN_H = 130, DICE_W = 260, DICE_H = 450;
+const MIN_ZOOM = 0.2, MAX_ZOOM = 1.5;
+
+/* ================= Petits outils ================= */
+const $ = s => document.querySelector(s);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const signed = n => (n > 0 ? '+' + n : String(n));
+const pad = n => String(n).padStart(2, '0');
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) for (const k in props) {
+    const v = props[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    e.append(kid.nodeType ? kid : document.createTextNode(kid));
+  }
+  return e;
+}
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function s(tag, attrs) {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+let toastTimer = 0;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ================= Stockage ================= */
+const PREFIX = 'tmj.';
+function readItem(key) { try { return localStorage.getItem(PREFIX + key); } catch (e) { return null; } }
+function writeItem(key, value) {
+  try { localStorage.setItem(PREFIX + key, value); return true; }
+  catch (e) { toast('Stockage plein ou refusé : sauvegarde impossible'); return false; }
+}
+function removeItem(key) { try { localStorage.removeItem(PREFIX + key); } catch (e) {} }
+
+function newBoard() {
+  return { nextId: 1, characters: [], texts: [], dice: [], links: [], history: [], background: false };
+}
+function normalize(b) {
+  const n = newBoard();
+  Object.assign(n, b);
+  for (const k of ['characters', 'texts', 'dice', 'links', 'history']) if (!Array.isArray(n[k])) n[k] = [];
+  const ids = [...n.characters, ...n.texts, ...n.dice].map(o => o.id | 0);
+  n.nextId = Math.max(n.nextId | 0, 1 + Math.max(0, ...ids));
+  return n;
+}
+function loadLibrary() {
+  try {
+    const j = readItem('library');
+    if (j) {
+      const l = JSON.parse(j);
+      if (l && Array.isArray(l.boards) && l.boards.length) {
+        if (!l.boards.some(b => b.id === l.current)) l.current = l.boards[0].id;
+        l.nextId = Math.max(l.nextId | 0, 1 + Math.max(...l.boards.map(b => b.id)));
+        return l;
+      }
+    }
+  } catch (e) {}
+  return { boards: [{ id: 1, name: 'Tableau 1' }], current: 1, nextId: 2 };
+}
+function loadBoard(id) {
+  try {
+    const j = readItem('board.' + id);
+    if (j) return normalize(JSON.parse(j));
+  } catch (e) {
+    writeItem('board.' + id + '.illisible', readItem('board.' + id));
+    toast('Sauvegarde illisible : nouveau tableau');
+  }
+  return newBoard();
+}
+
+let lib = loadLibrary();
+let board = loadBoard(lib.current);
+const view = { zoom: clamp(parseFloat(readItem('zoom')) || 1, MIN_ZOOM, MAX_ZOOM) };
+let linkSource = null;       // personnage qui agit, pendant le choix de la cible
+let rolling = false;
+let zTop = 10;
+
+function saveBoardAs(b, id) { writeItem('board.' + id, JSON.stringify(b)); }
+function save() { saveBoardAs(board, lib.current); }
+function saveLibrary() { writeItem('library', JSON.stringify(lib)); }
+let saveTimer = 0;
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
+function commit() { save(); render(); }
+
+/* ================= Règles du jeu ================= */
+const ch = id => board.characters.find(c => c.id === id);
+
+function log(message, targetId = 0, field = FIELD_NONE, before = 0, after = 0) {
+  board.history.push({ time: Date.now(), message, targetId, field, before, after, undone: false });
+  if (board.history.length > 1500) board.history.splice(0, board.history.length - 1500);
+}
+
+function addCharacter(name, hp, ac, initiative, isPlayer, x, y, color) {
+  const max = Math.max(1, hp);
+  const c = { id: board.nextId++, name, hp: max, maxHp: max, ac: Math.max(0, ac), initiative, isPlayer,
+    x, y, nameColor: color, hpDetached: false, hpX: 0, hpY: 0 };
+  board.characters.push(c);
+  log(`${name} entre sur le tableau (PV ${max}, CA ${c.ac})`);
+  return c;
+}
+function removeCharacter(id) {
+  const c = ch(id);
+  if (!c) return;
+  board.characters = board.characters.filter(x => x.id !== id);
+  board.links = board.links.filter(l => l.fromId !== id && l.toId !== id);
+  log(`${c.name} est retiré du tableau`);
+}
+function setHp(c, delta, prefix) {
+  const before = c.hp, after = clamp(before + delta, 0, c.maxHp);
+  if (after === before) return 0;
+  c.hp = after;
+  log(`${prefix} : ${signed(after - before)} PV (${before} → ${after})${after === 0 ? ' — À TERRE' : ''}`, c.id, FIELD_HP, before, after);
+  return after - before;
+}
+function setAc(c, delta, prefix) {
+  const before = c.ac, after = Math.max(0, before + delta);
+  if (after === before) return 0;
+  c.ac = after;
+  log(`${prefix} : ${signed(after - before)} CA (${before} → ${after})`, c.id, FIELD_AC, before, after);
+  return after - before;
+}
+function changeHp(id, delta) { const c = ch(id); return c ? setHp(c, delta, c.name) : 0; }
+function changeAc(id, delta) { const c = ch(id); return c ? setAc(c, delta, c.name) : 0; }
+
+function interact(fromId, toId, kind, amount, note) {
+  const from = ch(fromId), to = ch(toId);
+  if (!from || !to || !(amount > 0)) return false;
+  const n = note.trim();
+  const detail = n ? ` [${n}]` : '';
+  const who = fromId === toId ? `${from.name} (sur soi)${detail}` : `${from.name} → ${to.name}${detail}`;
+  let applied;
+  if (kind === KIND_DAMAGE) applied = setHp(to, -amount, who);
+  else if (kind === KIND_HEAL) applied = setHp(to, amount, who);
+  else if (kind === KIND_AC_BONUS) applied = setAc(to, amount, who);
+  else applied = setAc(to, -amount, who);
+  if (applied === 0) log(`${who} : aucun effet`);
+  if (fromId !== toId) {
+    const unit = kind === KIND_DAMAGE || kind === KIND_HEAL ? 'PV' : 'CA';
+    board.links = board.links.filter(l => !(l.fromId === fromId && l.toId === toId));
+    board.links.push({ fromId, toId, label: `${signed(applied)} ${unit}`, kind });
+  }
+  return true;
+}
+
+function undo() {
+  let e = null;
+  for (let i = board.history.length - 1; i >= 0; i--) {
+    const x = board.history[i];
+    if ((x.field === FIELD_HP || x.field === FIELD_AC) && !x.undone && ch(x.targetId)) { e = x; break; }
+  }
+  if (!e) return false;
+  const c = ch(e.targetId), delta = e.after - e.before;
+  if (e.field === FIELD_HP) c.hp = clamp(c.hp - delta, 0, c.maxHp);
+  else c.ac = Math.max(0, c.ac - delta);
+  e.undone = true;
+  board.links = board.links.filter(l => l.toId !== c.id);
+  log('Annulé : ' + e.message);
+  return true;
+}
+
+const rollOnly = (sides, count, modifier) => ({
+  sides, modifier,
+  values: Array.from({ length: clamp(count, 1, 20) }, () => 1 + Math.floor(Math.random() * sides)),
+});
+const rollTotal = r => r.values.reduce((a, b) => a + b, 0) + r.modifier;
+const rollFormula = r => `${r.values.length}d${r.sides}` + (r.modifier ? signed(r.modifier) : '');
+function logRoll(b, r, who) {
+  const save = board; board = b;      // log() écrit dans le tableau courant
+  log(`${who || 'Dés'} lance ${rollFormula(r)} = ${rollTotal(r)} (${r.values.join(', ')})`, 0, FIELD_DICE);
+  board = save;
+}
+
+/* ---------- Placement sans superposition ---------- */
+const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+function findSpot(taken, w, hgt, viewW) {
+  const gap = 12, lastX = Math.max(gap, viewW - w - gap);
+  let y = gap;
+  for (;;) {
+    let x = gap;
+    while (x <= lastX) {
+      const probe = { x: x - gap / 2, y: y - gap / 2, w: w + gap, h: hgt + gap };
+      const blocker = taken.find(t => overlaps(t, probe));
+      if (!blocker) return { x, y, w, h: hgt };
+      x = blocker.x + blocker.w + gap;
+    }
+    const below = taken.map(t => t.y + t.h + gap).filter(v => v > y);
+    if (!below.length) return { x: gap, y, w, h: hgt };
+    y = Math.min(...below);
+  }
+}
+
+/* ================= Disposition ================= */
+const scroller = $('#scroller'), sizer = $('#sizer'), world = $('#world'), linksSvg = $('#links');
+const els = { card: {}, token: {}, text: {}, dice: {} };
+const allEls = () => [...Object.values(els.card), ...Object.values(els.token), ...Object.values(els.text), ...Object.values(els.dice)];
+
+function metrics(kind, id, x, y, w, hgt) {
+  const el = els[kind][id];
+  return { x, y, w: el && el.offsetWidth ? el.offsetWidth : w, h: el && el.offsetHeight ? el.offsetHeight : hgt };
+}
+function takenAreas() {
+  const a = [];
+  for (const c of board.characters) {
+    a.push(metrics('card', c.id, c.x, c.y, CARD_W, CARD_H));
+    if (c.hpDetached) a.push(metrics('token', c.id, c.hpX, c.hpY, TOKEN_W, TOKEN_H));
+  }
+  for (const t of board.texts) a.push(metrics('text', t.id, t.x, t.y, t.w, t.h));
+  for (const d of board.dice) a.push(metrics('dice', d.id, d.x, d.y, DICE_W, DICE_H));
+  return a;
+}
+const freeSpot = (w, hgt) => findSpot(takenAreas(), w, hgt, scroller.clientWidth / view.zoom);
+function reveal(spot) {
+  setTimeout(() => scroller.scrollTo({ left: Math.max(0, (spot.x - 12) * view.zoom), top: Math.max(0, (spot.y - 12) * view.zoom) }), 150);
+}
+
+function resizeWorld() {
+  const vw = Math.ceil(scroller.clientWidth / view.zoom), vh = Math.ceil(scroller.clientHeight / view.zoom);
+  let right = 0, bottom = 0;
+  for (const el of allEls()) {
+    right = Math.max(right, el.offsetLeft + el.offsetWidth);
+    bottom = Math.max(bottom, el.offsetTop + el.offsetHeight);
+  }
+  const W = right > vw ? right + 40 : vw, H = bottom > vh ? bottom + 80 : vh;
+  world.style.width = W + 'px'; world.style.height = H + 'px';
+  sizer.style.width = W * view.zoom + 'px'; sizer.style.height = H * view.zoom + 'px';
+  linksSvg.setAttribute('width', W); linksSvg.setAttribute('height', H);
+}
+
+function applyZoom() {
+  world.style.transform = `scale(${view.zoom})`;
+  resizeWorld();
+  zoomLabel.textContent = Math.round(view.zoom * 100) + ' %';
+}
+function setZoom(z, fx = scroller.clientWidth / 2, fy = scroller.clientHeight / 2, persist = true) {
+  z = clamp(z, MIN_ZOOM, MAX_ZOOM);
+  const px = (scroller.scrollLeft + fx) / view.zoom, py = (scroller.scrollTop + fy) / view.zoom;
+  view.zoom = z;
+  applyZoom();
+  scroller.scrollLeft = px * z - fx;
+  scroller.scrollTop = py * z - fy;
+  if (persist) writeItem('zoom', String(z));
+}
+function showAll() {
+  let right = 0, bottom = 0;
+  for (const el of allEls()) {
+    right = Math.max(right, el.offsetLeft + el.offsetWidth);
+    bottom = Math.max(bottom, el.offsetTop + el.offsetHeight);
+  }
+  const z = right ? Math.min(1, (scroller.clientWidth) / (right + 12), (scroller.clientHeight) / (bottom + 70)) : 1;
+  setZoom(z, 0, 0);
+  scroller.scrollTo(0, 0);
+}
+
+/* ================= Fenêtres ================= */
+function sync(kind, items, create, fill, place) {
+  const map = els[kind], alive = new Set(items.map(i => i.id));
+  for (const id in map) if (!alive.has(+id)) { map[id].remove(); delete map[id]; }
+  for (const it of items) {
+    let el = map[it.id];
+    if (!el) { el = create(it); map[it.id] = el; world.append(el); }
+    if (fill) fill(el, it);
+    const [x, y] = place(it);
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+  }
+}
+
+function render() {
+  const src = linkSource != null ? ch(linkSource) : null;
+  if (!src) linkSource = null;
+  $('#banner').hidden = !src;
+  if (src) $('#bannerText').textContent = `${src.name} agit : touchez la fenêtre de la cible`;
+  world.classList.toggle('picking', !!src);
+
+  sync('card', board.characters, createCard, fillCard, c => [c.x, c.y]);
+  sync('token', board.characters.filter(c => c.hpDetached), createToken, fillToken, c => [c.hpX, c.hpY]);
+  sync('text', board.texts, createText, null, t => [t.x, t.y]);
+  sync('dice', board.dice, createDice, (el, d) => { if (!rolling) fillDice(el, d); }, d => [d.x, d.y]);
+  resizeWorld();
+  drawLinks();
+  renderHistory();
+  const cur = lib.boards.find(b => b.id === lib.current);
+  boardsBtn.textContent = '📚 ' + (cur.name.length > 14 ? cur.name.slice(0, 13) + '…' : cur.name);
+}
+
+/* ---------- Déplacement par le bandeau ---------- */
+function dragWindow(win, pos) {
+  win.addEventListener('pointerdown', e => {
+    if (!e.target.closest('.head') || e.target.closest('button,input,select,textarea')) return;
+    if (linkSource != null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = e.pointerId;
+    const toWorld = (cx, cy) => {
+      const r = scroller.getBoundingClientRect();
+      return { x: (cx - r.left + scroller.scrollLeft) / view.zoom, y: (cy - r.top + scroller.scrollTop) / view.zoom };
+    };
+    const start = toWorld(e.clientX, e.clientY), p0 = pos.get();
+    const down = { x: e.clientX, y: e.clientY };
+    let last = { x: e.clientX, y: e.clientY }, moved = false, raf = 0, active = true;
+    win.setPointerCapture(id);
+    const apply = () => {
+      const w = toWorld(last.x, last.y);
+      const nx = Math.max(0, p0.x + w.x - start.x), ny = Math.max(0, p0.y + w.y - start.y);
+      pos.set(nx, ny);
+      win.style.left = nx + 'px'; win.style.top = ny + 'px';
+      resizeWorld(); drawLinks();
+    };
+    const tick = () => {
+      if (!active) return;
+      if (moved) {
+        // Tirer une fenêtre vers un bord fait défiler le tableau.
+        const r = scroller.getBoundingClientRect(), m = 36, step = 10;
+        if (last.x > r.right - m) scroller.scrollLeft += step; else if (last.x < r.left + m) scroller.scrollLeft -= step;
+        if (last.y > r.bottom - m) scroller.scrollTop += step; else if (last.y < r.top + m) scroller.scrollTop -= step;
+        apply();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    const move = ev => {
+      if (ev.pointerId !== id) return;
+      last = { x: ev.clientX, y: ev.clientY };
+      if (!moved && Math.hypot(last.x - down.x, last.y - down.y) > 4) moved = true;
+    };
+    const up = ev => {
+      if (ev.pointerId !== id) return;
+      active = false; cancelAnimationFrame(raf);
+      win.removeEventListener('pointermove', move);
+      win.removeEventListener('pointerup', up);
+      win.removeEventListener('pointercancel', up);
+      if (moved) { save(); resizeWorld(); }
+    };
+    win.addEventListener('pointermove', move);
+    win.addEventListener('pointerup', up);
+    win.addEventListener('pointercancel', up);
+    raf = requestAnimationFrame(tick);
+  });
+}
+
+/* ---------- Compteur [−] valeur [+] ---------- */
+function counter(title, value, color, change) {
+  const mk = (txt, step) => {
+    let timer = 0, long = false;
+    const b = h('button', { class: 'chip big', type: 'button', oncontextmenu: e => e.preventDefault() }, txt);
+    const stop = () => clearTimeout(timer);
+    b.addEventListener('pointerdown', () => { long = false; timer = setTimeout(() => { long = true; change(step * 5); commit(); }, 500); });
+    b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop);
+    b.addEventListener('click', () => { if (long) { long = false; return; } change(step); commit(); });
+    return b;
+  };
+  return h('div', { class: 'counter' }, mk('−', -1),
+    h('div', { class: 'mid' }, h('small', null, title), h('b', { style: `color:${color}` }, value)), mk('+', 1));
+}
+const hpColor = c => c.hp * 4 <= c.maxHp ? 'var(--damage)' : c.hp * 2 <= c.maxHp ? 'var(--gold)' : 'var(--heal)';
+
+/* ---------- Personnages ---------- */
+function createCard(c) {
+  const win = h('div', { class: 'win card', 'data-cid': c.id });
+  dragWindow(win, { get: () => ({ x: c.x, y: c.y }), set: (x, y) => { c.x = x; c.y = y; } });
+  return win;
+}
+function fillCard(win, c) {
+  win.replaceChildren();
+  win.classList.toggle('selected', linkSource === c.id);
+  win.classList.toggle('down', c.hp === 0);
+  win.append(h('div', { class: 'head ' + (c.isPlayer ? 'player' : 'monster') },
+    h('div', { class: 'title' },
+      h('div', { class: 'name', style: `color:${c.nameColor}` }, c.name),
+      h('div', { class: 'sub' }, `Initiative ${c.initiative}` + (c.hp === 0 ? ' · À TERRE' : ''))),
+    h('button', { class: 'chip', type: 'button', onclick: () => characterDialog(c) }, '✏️'),
+    h('button', { class: 'chip', type: 'button', onclick: () => confirmDialog(`Retirer ${c.name} du tableau ?`, () => { removeCharacter(c.id); commit(); }) }, '🗑️')));
+  if (c.hpDetached) {
+    win.append(h('button', { class: 'chip wide', type: 'button', onclick: () => { c.hpDetached = false; commit(); } }, '📌 PV détachés · rattacher'));
+  } else {
+    win.append(counter('❤️ PV', `${c.hp} / ${c.maxHp}`, hpColor(c), d => changeHp(c.id, d)));
+    win.append(h('button', { class: 'chip wide small', type: 'button', onclick: () => {
+      const spot = freeSpot(TOKEN_W, TOKEN_H);
+      c.hpDetached = true; c.hpX = spot.x; c.hpY = spot.y;
+      commit(); reveal(spot);
+    } }, '📌 Détacher le compteur de PV'));
+  }
+  win.append(counter('🛡️ CA', String(c.ac), 'var(--shield)', d => changeAc(c.id, d)));
+  win.append(h('button', { class: 'chip wide warm', type: 'button', onclick: () => { linkSource = c.id; render(); } }, '⚔️ Action sur…'));
+}
+function createToken(c) {
+  const win = h('div', { class: 'win token', 'data-cid': c.id });
+  dragWindow(win, { get: () => ({ x: c.hpX, y: c.hpY }), set: (x, y) => { c.hpX = x; c.hpY = y; } });
+  return win;
+}
+function fillToken(win, c) {
+  win.replaceChildren();
+  win.style.borderColor = c.isPlayer ? 'var(--player)' : 'var(--monster)';
+  win.append(h('div', { class: 'head' },
+    h('div', { class: 'title' }, h('div', { class: 'name', style: `color:${c.nameColor};font-size:16px` }, '⠿ ' + c.name)),
+    h('button', { class: 'chip', type: 'button', onclick: () => { c.hpDetached = false; commit(); } }, '↩')));
+  win.append(counter('❤️ PV', `${c.hp} / ${c.maxHp}`, hpColor(c), d => changeHp(c.id, d)));
+}
+
+/* ---------- Notes ---------- */
+function createText(t) {
+  const win = h('div', { class: 'win text' });
+  win.style.width = t.w + 'px'; win.style.height = t.h + 'px';
+  const title = h('input', { class: 'title-input', placeholder: 'Titre', value: t.title, oninput: e => { t.title = e.target.value; saveSoon(); } });
+  win.append(h('div', { class: 'head note' }, h('span', { style: 'font-size:20px;padding-right:6px' }, '⠿'), title,
+    h('button', { class: 'chip', type: 'button', onclick: () => confirmDialog(`Supprimer la fenêtre « ${t.title} » ?`, () => {
+      board.texts = board.texts.filter(x => x.id !== t.id); commit();
+    }) }, '🗑️')));
+  const body = h('textarea', { placeholder: 'Écrivez ici…', oninput: e => { t.text = e.target.value; saveSoon(); } });
+  body.value = t.text;
+  win.append(body);
+  const grip = h('div', { class: 'grip' }, '◢');
+  grip.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    grip.setPointerCapture(e.pointerId);
+    const sx = e.clientX, sy = e.clientY, w0 = t.w, h0 = t.h;
+    const move = ev => {
+      t.w = Math.max(200, w0 + (ev.clientX - sx) / view.zoom); t.h = Math.max(140, h0 + (ev.clientY - sy) / view.zoom);
+      win.style.width = t.w + 'px'; win.style.height = t.h + 'px';
+      resizeWorld();
+    };
+    const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); save(); };
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+  });
+  win.append(grip);
+  dragWindow(win, { get: () => ({ x: t.x, y: t.y }), set: (x, y) => { t.x = x; t.y = y; } });
+  return win;
+}
+function addText() {
+  const spot = freeSpot(300, 220);
+  board.texts.push({ id: board.nextId++, title: 'Note', text: '', x: spot.x, y: spot.y, w: 300, h: 220 });
+  commit(); reveal(spot);
+}
+
+/* ---------- Dés ---------- */
+function dieShape(sides) {
+  const n = { 4: 3, 6: 4, 8: 4, 10: 5, 12: 10 }[sides] || 6;
+  const start = sides === 6 ? -135 : -90, r = 46;
+  return Array.from({ length: n }, (_, i) => {
+    const a = (start + 360 * i / n) * Math.PI / 180;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  });
+}
+/* Dé dessiné qui roule, bascule et rebondit avant de s'arrêter. */
+function makeDie(sides, shown, accent) {
+  const svg = s('svg', { viewBox: '-60 -60 120 120', class: 'dieview' });
+  const g = s('g', {}), poly = s('polygon', { fill: '#2A2C36', 'stroke-width': 3, 'stroke-linejoin': 'round' });
+  const spokes = s('g', { stroke: 'rgba(242,239,230,.4)', 'stroke-width': 1.5 });
+  const text = s('text', { 'text-anchor': 'middle', fill: '#F2EFE6', 'font-weight': 700 });
+  g.append(poly, spokes, text); svg.append(g);
+  const die = { svg, sides, shown, accent, angle: 0, squash: 1, lift: 0, raf: 0 };
+  die.draw = () => {
+    const pts = dieShape(die.sides);
+    poly.setAttribute('points', pts.map(p => p.join(',')).join(' '));
+    poly.setAttribute('stroke', die.accent);
+    spokes.replaceChildren(...pts.map(p => s('line', { x1: p[0] * .55, y1: p[1] * .55, x2: p[0], y2: p[1] })));
+    const size = 46 * (die.shown.length >= 3 ? .65 : die.shown.length === 2 ? .85 : 1);
+    text.setAttribute('font-size', size); text.setAttribute('y', size * .35); text.textContent = die.shown;
+    g.setAttribute('transform', `translate(0 ${die.lift}) rotate(${die.angle}) scale(1 ${die.squash})`);
+  };
+  die.roll = (finalText, finalColor, done) => {
+    cancelAnimationFrame(die.raf);
+    die.accent = '#E0B04B';
+    const t0 = performance.now(), DURATION = 1100;
+    let lastChange = 0;
+    const frame = now => {
+      const x = Math.min(1, (now - t0) / DURATION), t = 1 - Math.pow(1 - x, 2.8), calm = 1 - t;
+      die.angle = 720 * t;
+      die.squash = 1 - 0.5 * Math.abs(Math.sin(t * Math.PI * 5)) * calm;
+      die.lift = -Math.abs(Math.sin(t * Math.PI * 3)) * calm * 24;
+      if (t < .88 && now - t0 - lastChange > 70) { lastChange = now - t0; die.shown = String(1 + Math.floor(Math.random() * die.sides)); }
+      if (x < 1) { die.draw(); die.raf = requestAnimationFrame(frame); return; }
+      die.angle = 0; die.squash = 1; die.lift = 0; die.shown = finalText; die.accent = finalColor;
+      die.draw(); done();
+    };
+    die.raf = requestAnimationFrame(frame);
+  };
+  die.draw();
+  return die;
+}
+
+function createDice(d) {
+  const win = h('div', { class: 'win dice' });
+  dragWindow(win, { get: () => ({ x: d.x, y: d.y }), set: (x, y) => { d.x = x; d.y = y; } });
+  return win;
+}
+const critColor = n => n === 20 ? '#63D97C' : n === 1 ? '#FF6B5E' : '#E0B04B';
+function fillDice(win, d) {
+  win.replaceChildren();
+  win.append(h('div', { class: 'head dicehead' }, h('div', { class: 'spacer' }, '⠿ 🎲 Dés'),
+    h('button', { class: 'chip', type: 'button', onclick: () => { board.dice = board.dice.filter(x => x.id !== d.id); commit(); } }, '🗑️')));
+  const select = h('select', { onchange: e => { d.whoId = +e.target.value; save(); } },
+    h('option', { value: 0 }, 'Le MJ'), board.characters.map(c => h('option', { value: c.id }, c.name)));
+  select.value = String(board.characters.some(c => c.id === d.whoId) ? d.whoId : 0);
+  win.append(select);
+  const stepper = (title, initial, change) => {
+    const val = h('div', { class: 'val' }, initial);
+    return h('div', { class: 'stepper' }, h('div', { class: 'label' }, title),
+      h('button', { class: 'chip', type: 'button', onclick: () => { val.textContent = change(-1); } }, '−'), val,
+      h('button', { class: 'chip', type: 'button', onclick: () => { val.textContent = change(1); } }, '+'));
+  };
+  win.append(stepper('Nombre de dés', String(d.count), k => { d.count = clamp(d.count + k, 1, 20); save(); return String(d.count); }));
+  win.append(stepper('Bonus / malus', signed(d.modifier), k => { d.modifier += k; save(); return signed(d.modifier); }));
+  const last = d.last || { sides: 20, total: -1, detail: '', crit: 0 };
+  const die = makeDie(last.sides, last.total >= 0 ? String(last.total) : String(last.sides), critColor(last.crit));
+  win.append(die.svg, h('div', { class: 'dicedetail' }, last.detail || 'Touchez un dé'));
+  win.append(h('div', { class: 'dicegrid' }, DICE.map(n => h('button', { class: 'chip', type: 'button', onclick: () => rollDice(d, n, die) }, 'd' + n))));
+}
+function addDice() {
+  if (board.dice.length) {
+    const d = board.dice[0];
+    els.dice[d.id].style.zIndex = ++zTop;
+    reveal(d);
+    toast('La fenêtre de dés est déjà sur ce tableau');
+    return;
+  }
+  const spot = freeSpot(DICE_W, DICE_H);
+  board.dice.push({ id: board.nextId++, x: spot.x, y: spot.y, count: 1, modifier: 0, whoId: 0 });
+  commit(); reveal(spot);
+}
+/* Le tirage est fait tout de suite, mais montré et noté à la fin de l'animation. */
+function rollDice(d, sides, die) {
+  if (rolling) return;
+  rolling = true;
+  const owner = board, ownerId = lib.current;
+  const who = (ch(d.whoId) || {}).name || 'Le MJ';
+  const r = rollOnly(sides, d.count, d.modifier);
+  const natural = sides === 20 && r.values.length === 1 ? r.values[0] : 0;
+  die.sides = sides;
+  die.roll(String(rollTotal(r)), critColor(natural), () => {
+    rolling = false;
+    logRoll(owner, r, who);
+    d.last = { sides, total: rollTotal(r), crit: natural,
+      detail: `${rollFormula(r)} : ${r.values.join(', ')}` + (natural === 20 ? ' · RÉUSSITE CRITIQUE' : natural === 1 ? ' · ÉCHEC CRITIQUE' : '') };
+    saveBoardAs(owner, ownerId);
+    render();
+  });
+}
+
+/* ---------- Flèches entre fenêtres ---------- */
+function drawLinks() {
+  linksSvg.replaceChildren();
+  const color = k => k === KIND_DAMAGE ? '#FF6B5E' : k === KIND_HEAL ? '#63D97C' : '#6FB6FF';
+  for (const l of board.links) {
+    const a = els.card[l.fromId], b = els.card[l.toId];
+    if (!a || !b) continue;
+    const ax = a.offsetLeft + a.offsetWidth / 2, ay = a.offsetTop + a.offsetHeight / 2;
+    const bx = b.offsetLeft + b.offsetWidth / 2, by = b.offsetTop + b.offsetHeight / 2;
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+    if (len < 1) continue;
+    const edge = el => Math.min(dx === 0 ? Infinity : el.offsetWidth / 2 / Math.abs(dx), dy === 0 ? Infinity : el.offsetHeight / 2 / Math.abs(dy));
+    const t0 = edge(a), t1 = 1 - edge(b);
+    if (t1 <= t0) continue;
+    const sx = ax + dx * t0, sy = ay + dy * t0, ex = ax + dx * t1, ey = ay + dy * t1;
+    const c = color(l.kind), ux = dx / len, uy = dy / len, size = 14;
+    linksSvg.append(s('line', { x1: sx, y1: sy, x2: ex, y2: ey, stroke: c, 'stroke-width': 3 }));
+    linksSvg.append(s('polygon', { fill: c, points: `${ex},${ey} ${ex - ux * size - uy * size * .6},${ey - uy * size + ux * size * .6} ${ex - ux * size + uy * size * .6},${ey - uy * size - ux * size * .6}` }));
+    const mx = sx + (ex - sx) * .4, my = sy + (ey - sy) * .4;
+    const text = s('text', { x: mx, y: my + 5, 'text-anchor': 'middle', fill: c, 'font-size': 16, 'font-weight': 700 });
+    text.textContent = l.label;
+    linksSvg.append(s('rect', { x: mx - (l.label.length * 4.6 + 9), y: my - 14, width: l.label.length * 9.2 + 18, height: 26, rx: 8, fill: '#14141A' }), text);
+  }
+}
+
+/* ================= Historique ================= */
+function historyLine(e) {
+  const t = new Date(e.time);
+  return `${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}  ${e.message}`;
+}
+function renderHistory() {
+  const list = $('#histList');
+  list.replaceChildren(...board.history.slice().reverse().map(e => {
+    const t = new Date(e.time);
+    const cls = e.undone ? 'undone' : e.field === FIELD_NONE ? 'none' : e.field === FIELD_DICE ? 'dice' : e.field === FIELD_AC ? 'ac' : e.after < e.before ? 'neg' : 'pos';
+    return h('div', { class: 'hl ' + cls }, h('time', null, `${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`), e.message);
+  }));
+}
+function toggleHistory(force) {
+  document.body.classList.toggle('hist', force === undefined ? !document.body.classList.contains('hist') : force);
+  setTimeout(() => { resizeWorld(); }, 0);
+}
+async function shareHistory() {
+  if (!board.history.length) return toast("L'historique est vide");
+  const text = board.history.map(historyLine).join('\n');
+  try {
+    if (navigator.share) await navigator.share({ title: 'Historique', text });
+    else { await navigator.clipboard.writeText(text); toast('Historique copié'); }
+  } catch (e) { /* partage annulé */ }
+}
+
+/* ================= Boîtes de dialogue ================= */
+function modal(title, body, buttons) {
+  const overlay = h('div', { class: 'overlay' });
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const actions = h('div', { class: 'dlg-actions' }, buttons.map(b => h('button', {
+    class: 'chip' + (b.primary ? ' primary' : ''), type: 'button',
+    onclick: () => { if (!b.onClick || b.onClick() !== false) close(); },
+  }, b.label)));
+  overlay.append(h('div', { class: 'dialog', role: 'dialog' }, h('h2', null, title), body, actions));
+  overlay.addEventListener('pointerdown', e => { if (e.target === overlay) close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.append(overlay);
+  return { close, overlay };
+}
+function confirmDialog(message, yes) {
+  modal('Confirmation', h('p', null, message), [{ label: 'Non' }, { label: 'Oui', primary: true, onClick: () => { yes(); } }]);
+}
+function nameDialog(title, initial, done) {
+  const input = h('input', { type: 'text', value: initial, maxlength: 40 });
+  const m = modal(title, input, [{ label: 'Annuler' }, { label: 'OK', primary: true, onClick: () => { done(input.value); } }]);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { done(input.value); m.close(); } });
+  input.focus(); input.select();
+}
+
+function characterDialog(existing) {
+  let color = existing ? existing.nameColor : NAME_COLORS[0];
+  const name = h('input', { type: 'text', value: existing ? existing.name : '', maxlength: 30, style: `color:${color}` });
+  const hp = h('input', { type: 'number', inputmode: 'numeric', value: existing ? existing.maxHp : 10 });
+  const ac = h('input', { type: 'number', inputmode: 'numeric', value: existing ? existing.ac : 12 });
+  const init = h('input', { type: 'number', inputmode: 'numeric', value: existing ? existing.initiative : 10 });
+  const player = h('input', { type: 'checkbox' });
+  player.checked = existing ? existing.isPlayer : true;
+  const swatches = NAME_COLORS.map(col => h('button', { class: 'swatch' + (col === color ? ' on' : ''), type: 'button', style: `background:${col}`, 'aria-label': col,
+    onclick: e => { color = col; name.style.color = col; swatches.forEach(x => x.classList.remove('on')); e.currentTarget.classList.add('on'); } }));
+  const body = h('div', null,
+    h('label', { class: 'f' }, 'Nom'), name,
+    h('label', { class: 'f' }, 'Couleur du pseudo'), h('div', { class: 'swatches' }, swatches),
+    h('label', { class: 'f' }, 'PV maximum'), hp,
+    h('label', { class: 'f' }, 'CA'), ac,
+    h('label', { class: 'f' }, "Jet d'initiative"), init,
+    h('label', { class: 'check' }, player, 'Personnage joueur (décocher pour un monstre ou un PNJ)'));
+  modal(existing ? `Modifier ${existing.name}` : 'Nouveau personnage', body, [
+    { label: 'Annuler' },
+    { label: existing ? 'Enregistrer' : 'Créer', primary: true, onClick: () => {
+      const finalName = name.value.trim() || `Personnage ${board.nextId}`;
+      const maxHp = Math.max(1, parseInt(hp.value) || 10), armor = parseInt(ac.value);
+      const ini = parseInt(init.value) || 0, a = isNaN(armor) ? 10 : armor;
+      if (existing) {
+        Object.assign(existing, { name: finalName, nameColor: color, maxHp, ac: a, initiative: ini, isPlayer: player.checked });
+        existing.hp = Math.min(existing.hp, maxHp);
+        log(`Fiche modifiée : ${finalName} (PV ${existing.hp}/${maxHp}, CA ${a}, initiative ${ini})`);
+        commit();
+      } else {
+        const spot = freeSpot(CARD_W, CARD_H);
+        addCharacter(finalName, maxHp, a, ini, player.checked, spot.x, spot.y, color);
+        commit(); reveal(spot);
+      }
+    } },
+  ]);
+  if (!existing) name.focus();
+}
+
+function pickTarget(targetId) {
+  const source = ch(linkSource), target = ch(targetId);
+  if (!source || !target) return;
+  const kinds = [[KIND_DAMAGE, '🗡️ Dégâts'], [KIND_HEAL, '💚 Soin'], [KIND_AC_BONUS, '🛡️ Bonus CA'], [KIND_AC_MALUS, '🔻 Malus CA']];
+  let kind = KIND_DAMAGE;
+  const buttons = kinds.map(([k, label]) => h('button', { class: 'chip' + (k === kind ? ' on' : ''), type: 'button',
+    onclick: () => { kind = k; buttons.forEach((b, i) => b.classList.toggle('on', kinds[i][0] === k)); } }, label));
+  const amount = h('input', { type: 'number', inputmode: 'numeric', value: 5, min: 0 });
+  const step = d => h('button', { class: 'chip', type: 'button', onclick: () => { amount.value = Math.max(0, (parseInt(amount.value) || 0) + d); } }, signed(d));
+  const note = h('input', { type: 'text', placeholder: "Nom de l'action (facultatif) : épée longue, boule de feu…" });
+  const body = h('div', null, h('div', { class: 'kinds' }, buttons),
+    h('div', { class: 'amount' }, step(-5), step(-1), amount, step(1), step(5)), note);
+  const m = modal(source.id === target.id ? `${source.name} : action sur soi` : `${source.name} → ${target.name}`, body, [
+    { label: 'Annuler' },
+    { label: 'Appliquer', primary: true, onClick: () => {
+      if (!interact(source.id, target.id, kind, parseInt(amount.value) || 0, note.value)) { toast('Indiquez un montant supérieur à 0'); return false; }
+      save();
+    } },
+  ]);
+  // Quelle que soit la sortie, on quitte le mode « choix de la cible ».
+  new MutationObserver((_, obs) => { if (!document.body.contains(m.overlay)) { obs.disconnect(); linkSource = null; render(); } })
+    .observe(document.body, { childList: true });
+}
+
+/* ---------- Plusieurs tableaux ---------- */
+function boardsDialog() {
+  const body = h('div');
+  const m = modal('📚 Mes tableaux', body, [{ label: 'Fermer' }]);
+  for (const info of lib.boards) {
+    const cur = info.id === lib.current;
+    body.append(h('div', { class: 'boardrow' },
+      h('button', { class: 'chip pick' + (cur ? ' cur' : ''), type: 'button', onclick: () => { m.close(); switchTo(info.id); } }, (cur ? '● ' : '') + info.name),
+      h('button', { class: 'chip', type: 'button', onclick: () => { m.close(); nameDialog('Renommer le tableau', info.name, v => {
+        info.name = v.trim() || info.name; saveLibrary(); render();
+      }); } }, '✏️'),
+      h('button', { class: 'chip', type: 'button', onclick: () => { m.close(); deleteBoard(info); } }, '🗑️')));
+  }
+  body.append(h('button', { class: 'chip wide green', type: 'button', onclick: () => {
+    m.close();
+    nameDialog('Nouveau tableau', `Tableau ${lib.nextId}`, name => {
+      save();
+      const id = lib.nextId++;
+      lib.boards.push({ id, name: name.trim() || `Tableau ${id}` });
+      lib.current = id;
+      saveBoardAs(newBoard(), id); saveLibrary();
+      openBoard();
+    });
+  } }, '＋ Nouveau tableau'));
+  body.append(h('p', { class: 'muted' }, 'Sauvegarde de tous les tableaux dans un fichier (à garder en lieu sûr) :'),
+    h('div', { class: 'row' },
+      h('button', { class: 'chip grow', type: 'button', onclick: exportAll }, '💾 Exporter'),
+      h('button', { class: 'chip grow', type: 'button', onclick: () => $('#importFile').click() }, '📂 Importer')));
+}
+function deleteBoard(info) {
+  if (lib.boards.length <= 1) return toast('Il faut garder au moins un tableau');
+  confirmDialog(`Supprimer le tableau « ${info.name} » avec toutes ses fenêtres ?`, () => {
+    const wasCurrent = info.id === lib.current;
+    lib.boards = lib.boards.filter(b => b.id !== info.id);
+    if (wasCurrent) lib.current = lib.boards[0].id;
+    removeItem('board.' + info.id); removeItem('bg.' + info.id);
+    saveLibrary();
+    if (wasCurrent) openBoard(); else render();
+  });
+}
+function switchTo(id) {
+  if (id === lib.current) return;
+  save(); lib.current = id; saveLibrary(); openBoard();
+}
+function openBoard() {
+  linkSource = null;
+  for (const kind in els) { for (const id in els[kind]) els[kind][id].remove(); els[kind] = {}; }
+  board = loadBoard(lib.current);
+  showBackground();
+  render();
+  scroller.scrollTo(0, 0);
+}
+
+function exportAll() {
+  save();
+  const data = { app: 'tableau-mj', version: 1, library: lib, boards: {}, backgrounds: {} };
+  for (const b of lib.boards) {
+    try { data.boards[b.id] = JSON.parse(readItem('board.' + b.id) || 'null') || newBoard(); } catch (e) { data.boards[b.id] = newBoard(); }
+    const bg = readItem('bg.' + b.id);
+    if (bg) data.backgrounds[b.id] = bg;
+  }
+  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })),
+    download: `tableau-mj-sauvegarde-${new Date().toISOString().slice(0, 10)}.json` });
+  document.body.append(a); a.click(); a.remove();
+  toast('Sauvegarde exportée');
+}
+$('#importFile').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== 'tableau-mj' || !data.library || !Array.isArray(data.library.boards) || !data.library.boards.length) throw new Error('format');
+    confirmDialog('Remplacer tous vos tableaux actuels par ceux du fichier ?', () => {
+      try {
+        for (const b of lib.boards) { removeItem('board.' + b.id); removeItem('bg.' + b.id); }
+        for (const b of data.library.boards) {
+          writeItem('board.' + b.id, JSON.stringify(normalize(data.boards[b.id] || {})));
+          if (data.backgrounds && data.backgrounds[b.id]) writeItem('bg.' + b.id, data.backgrounds[b.id]);
+        }
+        writeItem('library', JSON.stringify(data.library));
+        location.reload();
+      } catch (err) { toast("Import impossible"); }
+    });
+  } catch (err) { toast('Ce fichier n’est pas une sauvegarde du Tableau du MJ'); }
+});
+
+/* ---------- Fond d'écran ---------- */
+function showBackground() {
+  const bg = board.background ? readItem('bg.' + lib.current) : null;
+  world.style.backgroundImage = bg ? `linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,.4)), url(${bg})` : 'none';
+}
+function backgroundMenu() {
+  if (!board.background) return $('#bgFile').click();
+  const m = modal('🖼️ Fond du tableau', h('div', { style: 'display:grid;gap:8px' },
+    h('button', { class: 'chip', type: 'button', onclick: () => { m.close(); $('#bgFile').click(); } }, 'Choisir une autre image'),
+    h('button', { class: 'chip', type: 'button', onclick: () => {
+      m.close(); removeItem('bg.' + lib.current); board.background = false; save(); showBackground();
+    } }, "Retirer l'image")), [{ label: 'Fermer' }]);
+}
+$('#bgFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const id = lib.current, target = board, url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => {
+    // Réduite à 1600 px : l'image reste légère dans la mémoire du navigateur.
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = h('canvas', { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(url);
+    if (writeItem('bg.' + id, canvas.toDataURL('image/jpeg', 0.8))) {
+      target.background = true;
+      saveBoardAs(target, id);
+      if (id === lib.current) showBackground();
+    }
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('Image illisible'); };
+  img.src = url;
+});
+
+/* ---------- Rangement ---------- */
+function arrange() {
+  if (!board.characters.length && !board.texts.length && !board.dice.length) return toast('Aucune fenêtre à ranger');
+  const gap = 12, viewW = scroller.clientWidth / view.zoom;
+  const tallest = Math.max(CARD_H, ...Object.values(els.card).map(el => el.offsetHeight));
+  const columns = Math.max(1, Math.floor((viewW - gap) / (CARD_W + gap)));
+  const taken = [];
+  board.characters.slice().sort((a, b) => b.initiative - a.initiative).forEach((c, i) => {
+    c.x = gap + (i % columns) * (CARD_W + gap);
+    c.y = gap + Math.floor(i / columns) * (tallest + gap);
+    taken.push({ x: c.x, y: c.y, w: CARD_W, h: tallest });
+  });
+  for (const c of board.characters.filter(c => c.hpDetached)) {
+    const sp = findSpot(taken, TOKEN_W, TOKEN_H, viewW); c.hpX = sp.x; c.hpY = sp.y; taken.push(sp);
+  }
+  for (const d of board.dice) { const sp = findSpot(taken, DICE_W, DICE_H, viewW); d.x = sp.x; d.y = sp.y; taken.push(sp); }
+  for (const t of board.texts) { const sp = findSpot(taken, t.w, t.h, viewW); t.x = sp.x; t.y = sp.y; taken.push(sp); }
+  board.links = [];
+  log('Fenêtres rangées par initiative');
+  commit();
+  scroller.scrollTo(0, 0);
+}
+
+/* ================= Barre d'outils ================= */
+const toolbar = $('#toolbar');
+function tool(label, action) {
+  const b = h('button', { class: 'chip', type: 'button', onclick: action }, label);
+  toolbar.append(b);
+  return b;
+}
+const boardsBtn = tool('📚 Tableaux', boardsDialog);
+tool('🧙 ＋ Personnage', () => characterDialog(null));
+tool('📝 ＋ Texte', addText);
+tool('🎲 Dés', addDice);
+tool('🖼️ Fond', backgroundMenu);
+tool('🗂️ Ranger', arrange);
+tool('↶ Annuler', () => { if (undo()) commit(); else toast('Rien à annuler'); });
+tool('🧹 Flèches', () => { board.links = []; commit(); });
+tool('📜 Historique', () => toggleHistory());
+
+/* ---------- Installation (PWA) ---------- */
+let installPrompt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isApple = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const installBtn = tool('📲 Installer', async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    try { await installPrompt.userChoice; } catch (e) {}
+    installPrompt = null; refreshInstall();
+    return;
+  }
+  modal('📲 Installer sur l’iPad ou l’iPhone', h('ol', { style: 'line-height:1.7;padding-left:20px;margin:0' },
+    h('li', null, 'Ouvrez cette page dans Safari.'),
+    h('li', null, 'Touchez le bouton Partager (le carré avec une flèche vers le haut).'),
+    h('li', null, 'Choisissez « Sur l’écran d’accueil ».'),
+    h('li', null, 'Touchez « Ajouter » : l’icône apparaît avec vos autres applications.')), [{ label: 'Compris', primary: true }]);
+});
+function refreshInstall() { installBtn.hidden = isStandalone() || !(installPrompt || isApple); }
+refreshInstall();
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; refreshInstall(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; refreshInstall(); toast('Application installée'); });
+$('#bannerCancel').addEventListener('click', () => { linkSource = null; render(); });
+
+$('#histActions').append(
+  h('button', { class: 'chip', type: 'button', onclick: () => toggleHistory(false) }, '✕ Fermer'),
+  h('button', { class: 'chip', type: 'button', onclick: shareHistory }, '📤 Partager'),
+  h('button', { class: 'chip', type: 'button', onclick: () => confirmDialog("Vider tout l'historique ?", () => { board.history = []; commit(); }) }, '🗑️ Vider'));
+
+const zoomBar = $('#zoombar');
+const zoomLabel = h('button', { class: 'chip', type: 'button', onclick: () => setZoom(1) }, '100 %');
+zoomBar.append(
+  h('button', { class: 'chip', type: 'button', style: 'font-size:20px', onclick: () => setZoom(view.zoom / 1.25) }, '－'),
+  zoomLabel,
+  h('button', { class: 'chip', type: 'button', style: 'font-size:20px', onclick: () => setZoom(view.zoom * 1.25) }, '＋'),
+  h('button', { class: 'chip warm', type: 'button', onclick: showAll }, '🔍 Tout voir'));
+
+/* ================= Gestes sur le tableau ================= */
+// Pendant le choix d'une cible, un toucher sur un personnage le sélectionne.
+world.addEventListener('click', e => {
+  if (linkSource == null) return;
+  const w = e.target.closest('.win.card, .win.token');
+  if (!w) return;
+  e.stopPropagation(); e.preventDefault();
+  pickTarget(+w.dataset.cid);
+}, true);
+world.addEventListener('pointerdown', e => { const w = e.target.closest('.win'); if (w) w.style.zIndex = ++zTop; }, true);
+
+// Glisser = faire défiler ; deux doigts = zoomer.
+const pointers = new Map();
+let pan = null, pinch = null;
+scroller.addEventListener('pointerdown', e => {
+  if (e.target.closest('button,input,textarea,select,.head,.grip')) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) {
+    pan = { id: e.pointerId, sx: e.clientX, sy: e.clientY, l: scroller.scrollLeft, t: scroller.scrollTop, moved: false };
+  } else if (pointers.size === 2) {
+    pan = null;
+    const [a, b] = [...pointers.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: view.zoom };
+  }
+});
+scroller.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()], r = scroller.getBoundingClientRect();
+    setZoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, false);
+  } else if (pan && pan.id === e.pointerId) {
+    const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy;
+    if (!pan.moved && Math.hypot(dx, dy) > 6) { pan.moved = true; scroller.setPointerCapture(e.pointerId); }
+    if (pan.moved) { scroller.scrollLeft = pan.l - dx; scroller.scrollTop = pan.t - dy; }
+  }
+});
+const endPointer = e => {
+  if (!pointers.delete(e.pointerId)) return;
+  if (pinch && pointers.size < 2) { pinch = null; writeItem('zoom', String(view.zoom)); }
+  if (pan && pan.id === e.pointerId) pan = null;
+};
+scroller.addEventListener('pointerup', endPointer);
+scroller.addEventListener('pointercancel', endPointer);
+scroller.addEventListener('wheel', e => {
+  if (!e.ctrlKey) return;                       // pincement du pavé tactile ou Ctrl + molette
+  e.preventDefault();
+  const r = scroller.getBoundingClientRect();
+  setZoom(view.zoom * Math.exp(-e.deltaY / 200), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+
+window.addEventListener('resize', () => { resizeWorld(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); saveLibrary(); } });
+window.addEventListener('pagehide', () => { save(); saveLibrary(); });
+
+/* ================= Démarrage ================= */
+if (window.innerWidth >= 1000) document.body.classList.add('hist');
+applyZoom();
+showBackground();
+render();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const hadController = !!navigator.serviceWorker.controller;
+  // Une nouvelle version prend la place de l'ancienne : elle s'affiche à la réouverture.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) toast('Mise à jour installée : fermez et rouvrez l’appli');
+  });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+// Demande au navigateur de ne pas effacer les tableaux quand l'espace manque.
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+window.__tmj = { get board() { return board; }, get lib() { return lib; }, view };
+</script>
+</body>
+</html>

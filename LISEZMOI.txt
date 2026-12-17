@@ -1,0 +1,28 @@
+TABLEAU DU MJ - version web (PWA)
+
+Fichiers à mettre en ligne (tous, à la racine du dépôt GitHub) :
+  index.html, manifest.webmanifest, sw.js,
+  icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png
+
+Mise en ligne sur GitHub Pages (gratuit) :
+  1. Créer un compte sur github.com.
+  2. "+" en haut à droite > "New repository". Nom : tableau-mj. Cocher "Public"
+     et "Add a README file". Cliquer "Create repository".
+  3. Décompresser cette archive sur l'ordinateur.
+  4. Dans le dépôt : "Add file" > "Upload files". Glisser les 7 fichiers (pas le
+     dossier, pas le .zip), attendre la fin du chargement, puis "Commit changes".
+  5. Onglet "Settings" > "Pages" (menu de gauche). Sous "Build and deployment" :
+     Source = "Deploy from a branch", Branch = "main", dossier "/ (root)", "Save".
+  6. Attendre 1 à 10 minutes. L'adresse apparaît en haut de la page Pages :
+     https://VOTRE-NOM.github.io/tableau-mj/
+
+Installer l'application :
+  - iPad / iPhone : ouvrir l'adresse dans Safari > Partager > "Sur l'écran d'accueil".
+  - Android (Chrome) : bouton "Installer" de l'appli, ou menu ⋮ > "Installer l'application".
+  - Ordinateur (Chrome, Edge) : icône d'installation dans la barre d'adresse.
+
+Mettre à jour plus tard : "Add file" > "Upload files" avec les nouveaux fichiers
+(mêmes noms), "Commit changes", puis ouvrir l'appli deux fois.
+
+Les tableaux sont enregistrés sur chaque appareil. Pour les sauvegarder ou les
+passer à un autre appareil : bouton "Tableaux" > "Exporter" / "Importer".
