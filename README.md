@@ -48,7 +48,7 @@ Les dégâts, soins, jets de dés et modifications de fiche sont en couleur. L'h
 
 Ouvrez l'adresse du site :
 
-**https://TON-NOM.github.io/tableau-mj/**
+https://zepled.github.io/tableau-mj/
 
 *(remplacez `TON-NOM` par votre nom d'utilisateur GitHub)*
 
