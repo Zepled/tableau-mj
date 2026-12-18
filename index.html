@@ -129,6 +129,12 @@ body.hist #history { display:flex; }
 .boardrow .pick { flex:1; justify-content:flex-start; min-height:48px; overflow:hidden; text-overflow:ellipsis; }
 .boardrow .pick.cur { background:var(--warm); }
 .muted { color:var(--muted); font-size:13px; }
+.pickrow { display:flex; align-items:center; gap:10px; padding:8px 4px; border-bottom:1px solid #2a2c36; cursor:pointer; }
+.pickrow input[type=checkbox] { width:24px; height:24px; flex:none; }
+.pickrow .nm { flex:1; min-width:0; font-weight:700; font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dialog .pickrow input.ini { width:72px; text-align:center; padding:6px; min-height:40px; }
+.quick { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px; }
+.dialog select { margin-top:4px; }
 #toast { position:fixed; left:50%; bottom:80px; transform:translateX(-50%); background:#000d; border:1px solid var(--border);
   padding:10px 16px; border-radius:20px; z-index:3000; max-width:90vw; text-align:center; pointer-events:none; opacity:0; transition:opacity .2s; }
 #toast.show { opacity:1; }
@@ -269,7 +275,7 @@ function log(message, targetId = 0, field = FIELD_NONE, before = 0, after = 0) {
 function addCharacter(name, hp, ac, initiative, isPlayer, x, y, color) {
   const max = Math.max(1, hp);
   const c = { id: board.nextId++, name, hp: max, maxHp: max, ac: Math.max(0, ac), initiative, isPlayer,
-    x, y, nameColor: color, hpDetached: false, hpX: 0, hpY: 0 };
+    x, y, nameColor: color, hpDetached: false, hpX: 0, hpY: 0, inCombat: true };
   board.characters.push(c);
   log(`${name} entre sur le tableau (PV ${max}, CA ${c.ac})`);
   return c;
@@ -541,7 +547,7 @@ function fillCard(win, c) {
   win.append(h('div', { class: 'head ' + (c.isPlayer ? 'player' : 'monster') },
     h('div', { class: 'title' },
       h('div', { class: 'name', style: `color:${c.nameColor}` }, c.name),
-      h('div', { class: 'sub' }, `Initiative ${c.initiative}` + (c.hp === 0 ? ' · À TERRE' : ''))),
+      h('div', { class: 'sub' }, `Initiative ${c.initiative}` + (c.hp === 0 ? ' · À TERRE' : '') + (c.inCombat === false ? ' · hors combat' : ''))),
     h('button', { class: 'chip', type: 'button', onclick: () => characterDialog(c) }, '✏️'),
     h('button', { class: 'chip', type: 'button', onclick: () => confirmDialog(`Retirer ${c.name} du tableau ?`, () => { removeCharacter(c.id); commit(); }) }, '🗑️')));
   if (c.hpDetached) {
@@ -793,6 +799,8 @@ function characterDialog(existing) {
   const hp = h('input', { type: 'number', inputmode: 'numeric', value: existing ? existing.maxHp : 10 });
   const ac = h('input', { type: 'number', inputmode: 'numeric', value: existing ? existing.ac : 12 });
   const init = h('input', { type: 'number', inputmode: 'numeric', value: existing ? existing.initiative : 10 });
+  const fight = h('input', { type: 'checkbox' });
+  fight.checked = existing ? existing.inCombat !== false : true;
   const player = h('input', { type: 'checkbox' });
   player.checked = existing ? existing.isPlayer : true;
   const swatches = NAME_COLORS.map(col => h('button', { class: 'swatch' + (col === color ? ' on' : ''), type: 'button', style: `background:${col}`, 'aria-label': col,
@@ -803,7 +811,8 @@ function characterDialog(existing) {
     h('label', { class: 'f' }, 'PV maximum'), hp,
     h('label', { class: 'f' }, 'CA'), ac,
     h('label', { class: 'f' }, "Jet d'initiative"), init,
-    h('label', { class: 'check' }, player, 'Personnage joueur (décocher pour un monstre ou un PNJ)'));
+    h('label', { class: 'check' }, player, 'Personnage joueur (décocher pour un monstre ou un PNJ)'),
+    h('label', { class: 'check' }, fight, 'Participe au combat (rangement par initiative)'));
   modal(existing ? `Modifier ${existing.name}` : 'Nouveau personnage', body, [
     { label: 'Annuler' },
     { label: existing ? 'Enregistrer' : 'Créer', primary: true, onClick: () => {
@@ -811,13 +820,13 @@ function characterDialog(existing) {
       const maxHp = Math.max(1, parseInt(hp.value) || 10), armor = parseInt(ac.value);
       const ini = parseInt(init.value) || 0, a = isNaN(armor) ? 10 : armor;
       if (existing) {
-        Object.assign(existing, { name: finalName, nameColor: color, maxHp, ac: a, initiative: ini, isPlayer: player.checked });
+        Object.assign(existing, { name: finalName, nameColor: color, maxHp, ac: a, initiative: ini, isPlayer: player.checked, inCombat: fight.checked });
         existing.hp = Math.min(existing.hp, maxHp);
         log(`Fiche modifiée : ${finalName} (PV ${existing.hp}/${maxHp}, CA ${a}, initiative ${ini})`);
         commit();
       } else {
         const spot = freeSpot(CARD_W, CARD_H);
-        addCharacter(finalName, maxHp, a, ini, player.checked, spot.x, spot.y, color);
+        addCharacter(finalName, maxHp, a, ini, player.checked, spot.x, spot.y, color).inCombat = fight.checked;
         commit(); reveal(spot);
       }
     } },
@@ -970,27 +979,152 @@ $('#bgFile').addEventListener('change', e => {
   img.src = url;
 });
 
-/* ---------- Rangement ---------- */
-function arrange() {
-  if (!board.characters.length && !board.texts.length && !board.dice.length) return toast('Aucune fenêtre à ranger');
-  const gap = 12, viewW = scroller.clientWidth / view.zoom;
-  const tallest = Math.max(CARD_H, ...Object.values(els.card).map(el => el.offsetHeight));
-  const columns = Math.max(1, Math.floor((viewW - gap) / (CARD_W + gap)));
-  const taken = [];
-  board.characters.slice().sort((a, b) => b.initiative - a.initiative).forEach((c, i) => {
-    c.x = gap + (i % columns) * (CARD_W + gap);
-    c.y = gap + Math.floor(i / columns) * (tallest + gap);
-    taken.push({ x: c.x, y: c.y, w: CARD_W, h: tallest });
+/* ---------- Rangement du combat ---------- */
+// On choisit qui combat (et son jet d'initiative) ; les autres fenêtres ne bougent pas.
+function arrangeDialog() {
+  if (!board.characters.length) return toast('Aucun personnage à ranger');
+  const rows = board.characters.slice().sort((a, b) => b.initiative - a.initiative).map(c => {
+    const check = h('input', { type: 'checkbox' });
+    check.checked = c.inCombat !== false;
+    const ini = h('input', { type: 'number', inputmode: 'numeric', class: 'ini', value: c.initiative, 'aria-label': `Initiative de ${c.name}` });
+    return { c, check, ini, el: h('label', { class: 'pickrow' }, check,
+      h('span', { class: 'nm', style: `color:${c.nameColor}` }, c.name), h('span', { class: 'muted' }, 'Init.'), ini) };
   });
-  for (const c of board.characters.filter(c => c.hpDetached)) {
-    const sp = findSpot(taken, TOKEN_W, TOKEN_H, viewW); c.hpX = sp.x; c.hpY = sp.y; taken.push(sp);
+  const setAll = test => rows.forEach(r => { r.check.checked = test(r.c); });
+  const quick = (label, test) => h('button', { class: 'chip small', type: 'button', onclick: () => setAll(test) }, label);
+  const body = h('div', null,
+    h('p', { class: 'muted', style: 'margin:0 0 8px' }, 'Cochez les personnages qui combattent. Les autres fenêtres ne bougent pas.'),
+    h('div', { class: 'quick' }, quick('Tous', () => true), quick('Aucun', () => false), quick('Joueurs', c => c.isPlayer), quick('Monstres', c => !c.isPlayer)),
+    h('div', null, rows.map(r => r.el)));
+  modal('🗂️ Ranger le combat', body, [
+    { label: 'Annuler' },
+    { label: 'Ranger', primary: true, onClick: () => {
+      if (!rows.some(r => r.check.checked)) { toast('Cochez au moins un personnage'); return false; }
+      for (const r of rows) {
+        r.c.inCombat = r.check.checked;
+        const v = parseInt(r.ini.value);
+        if (!isNaN(v)) r.c.initiative = v;
+      }
+      arrangeCombat();
+    } },
+  ]);
+}
+function arrangeCombat() {
+  const fighters = board.characters.filter(c => c.inCombat !== false).sort((a, b) => b.initiative - a.initiative);
+  if (!fighters.length) return toast('Cochez au moins un personnage');
+  const ids = new Set(fighters.map(c => c.id)), viewW = scroller.clientWidth / view.zoom;
+  // Ce qui ne combat pas reste en place : les combattants se rangent autour.
+  const taken = [];
+  for (const c of board.characters) {
+    if (ids.has(c.id)) continue;
+    taken.push(metrics('card', c.id, c.x, c.y, CARD_W, CARD_H));
+    if (c.hpDetached) taken.push(metrics('token', c.id, c.hpX, c.hpY, TOKEN_W, TOKEN_H));
   }
-  for (const d of board.dice) { const sp = findSpot(taken, DICE_W, DICE_H, viewW); d.x = sp.x; d.y = sp.y; taken.push(sp); }
-  for (const t of board.texts) { const sp = findSpot(taken, t.w, t.h, viewW); t.x = sp.x; t.y = sp.y; taken.push(sp); }
+  for (const t of board.texts) taken.push(metrics('text', t.id, t.x, t.y, t.w, t.h));
+  for (const d of board.dice) taken.push(metrics('dice', d.id, d.x, d.y, DICE_W, DICE_H));
+  const tallest = Math.max(CARD_H, ...fighters.map(c => metrics('card', c.id, c.x, c.y, CARD_W, CARD_H).h));
+  for (const c of fighters) {
+    const sp = findSpot(taken, CARD_W, tallest, viewW);
+    c.x = sp.x; c.y = sp.y; taken.push(sp);
+  }
+  for (const c of fighters.filter(c => c.hpDetached)) {
+    const sp = findSpot(taken, TOKEN_W, TOKEN_H, viewW);
+    c.hpX = sp.x; c.hpY = sp.y; taken.push(sp);
+  }
   board.links = [];
-  log('Fenêtres rangées par initiative');
+  log(`Combat rangé par initiative : ${fighters.map(c => `${c.name} (${c.initiative})`).join(', ')}`);
   commit();
   scroller.scrollTo(0, 0);
+}
+
+/* ---------- Copie de personnages vers un autre tableau ---------- */
+function withBoard(b, fn) {
+  const previous = board;
+  board = b;
+  try { return fn(); } finally { board = previous; }
+}
+function takenOf(b) {
+  const a = [];
+  for (const c of b.characters) {
+    a.push({ x: c.x, y: c.y, w: CARD_W, h: CARD_H });
+    if (c.hpDetached) a.push({ x: c.hpX, y: c.hpY, w: TOKEN_W, h: TOKEN_H });
+  }
+  for (const t of b.texts) a.push({ x: t.x, y: t.y, w: t.w, h: t.h });
+  for (const d of b.dice) a.push({ x: d.x, y: d.y, w: DICE_W, h: DICE_H });
+  return a;
+}
+/* Ajoute des copies des personnages dans le tableau dest, à des places libres. */
+function copyCharacters(dest, chosen, opts, srcName) {
+  const taken = takenOf(dest), viewW = scroller.clientWidth / view.zoom, made = [];
+  for (const c of chosen) {
+    for (let i = 1; i <= opts.copies; i++) {
+      const spot = findSpot(taken, CARD_W, CARD_H, viewW);
+      taken.push(spot);
+      const name = opts.copies > 1 ? `${c.name} ${i}` : c.name;
+      const hp = opts.fullHp ? c.maxHp : c.hp;
+      const copy = { id: dest.nextId++, name, hp, maxHp: c.maxHp, ac: c.ac, initiative: c.initiative, isPlayer: c.isPlayer,
+        x: spot.x, y: spot.y, nameColor: c.nameColor, hpDetached: false, hpX: 0, hpY: 0, inCombat: c.inCombat !== false };
+      dest.characters.push(copy);
+      withBoard(dest, () => log(`${name} copié depuis « ${srcName} » (PV ${hp}/${c.maxHp}, CA ${c.ac})`));
+      made.push(copy);
+    }
+  }
+  return made;
+}
+function copyDialog() {
+  if (!board.characters.length) return toast('Aucun personnage à copier');
+  const rows = board.characters.map(c => {
+    const check = h('input', { type: 'checkbox' });
+    return { c, check, el: h('label', { class: 'pickrow' }, check,
+      h('span', { class: 'nm', style: `color:${c.nameColor}` }, c.name), h('span', { class: 'muted' }, `PV ${c.hp}/${c.maxHp} · CA ${c.ac}`)) };
+  });
+  const setAll = test => rows.forEach(r => { r.check.checked = test(r.c); });
+  const quick = (label, test) => h('button', { class: 'chip small', type: 'button', onclick: () => setAll(test) }, label);
+  const others = lib.boards.filter(b => b.id !== lib.current);
+  const dest = h('select', null, others.map(b => h('option', { value: b.id }, b.name)), h('option', { value: 'new' }, '＋ Nouveau tableau…'));
+  const newName = h('input', { type: 'text', placeholder: 'Nom du nouveau tableau', maxlength: 40, style: 'margin-top:6px' });
+  const syncName = () => { newName.hidden = dest.value !== 'new'; };
+  dest.addEventListener('change', syncName);
+  if (!others.length) dest.value = 'new';
+  syncName();
+  const full = h('input', { type: 'checkbox' });
+  full.checked = true;
+  const countVal = h('div', { class: 'val' }, '1');
+  let copies = 1;
+  const step = d => h('button', { class: 'chip', type: 'button', onclick: () => { copies = clamp(copies + d, 1, 10); countVal.textContent = String(copies); } }, d > 0 ? '+' : '−');
+  const body = h('div', null,
+    h('p', { class: 'muted', style: 'margin:0 0 8px' }, 'Cochez les personnages à copier. Les originaux restent sur ce tableau.'),
+    h('div', { class: 'quick' }, quick('Tous', () => true), quick('Aucun', () => false), quick('Joueurs', c => c.isPlayer), quick('Monstres', c => !c.isPlayer)),
+    h('div', null, rows.map(r => r.el)),
+    h('label', { class: 'f' }, 'Copier vers'), dest, newName,
+    h('div', { class: 'stepper', style: 'margin-top:10px' }, h('div', { class: 'label' }, 'Exemplaires de chacun'), step(-1), countVal, step(1)),
+    h('label', { class: 'check' }, full, 'Remettre les PV au maximum'));
+  const run = goThere => {
+    const chosen = rows.filter(r => r.check.checked).map(r => r.c);
+    if (!chosen.length) { toast('Cochez au moins un personnage'); return false; }
+    save();
+    let destId, destBoard;
+    if (dest.value === 'new') {
+      destId = lib.nextId++;
+      lib.boards.push({ id: destId, name: newName.value.trim() || `Tableau ${destId}` });
+      destBoard = newBoard();
+    } else {
+      destId = +dest.value;
+      destBoard = loadBoard(destId);
+    }
+    const srcName = lib.boards.find(b => b.id === lib.current).name;
+    const destInfo = lib.boards.find(b => b.id === destId);
+    const made = copyCharacters(destBoard, chosen, { copies, fullHp: full.checked }, srcName);
+    saveBoardAs(destBoard, destId);
+    saveLibrary();
+    toast(`${made.length} personnage${made.length > 1 ? 's' : ''} copié${made.length > 1 ? 's' : ''} vers « ${destInfo.name} »`);
+    if (goThere) switchTo(destId); else render();
+  };
+  modal('📋 Copier des personnages', body, [
+    { label: 'Annuler' },
+    { label: 'Copier', onClick: () => run(false) },
+    { label: 'Copier et y aller', primary: true, onClick: () => run(true) },
+  ]);
 }
 
 /* ================= Barre d'outils ================= */
@@ -1005,7 +1139,8 @@ tool('🧙 ＋ Personnage', () => characterDialog(null));
 tool('📝 ＋ Texte', addText);
 tool('🎲 Dés', addDice);
 tool('🖼️ Fond', backgroundMenu);
-tool('🗂️ Ranger', arrange);
+tool('🗂️ Ranger', arrangeDialog);
+tool('📋 Copier', copyDialog);
 tool('↶ Annuler', () => { if (undo()) commit(); else toast('Rien à annuler'); });
 tool('🧹 Flèches', () => { board.links = []; commit(); });
 tool('📜 Historique', () => toggleHistory());
