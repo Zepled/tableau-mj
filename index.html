@@ -133,6 +133,8 @@ body.hist #history { display:flex; }
 .pickrow input[type=checkbox] { width:24px; height:24px; flex:none; }
 .pickrow .nm { flex:1; min-width:0; font-weight:700; font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dialog .pickrow input.ini { width:72px; text-align:center; padding:6px; min-height:40px; }
+.pickrow.down { cursor:default; }
+.pickrow.down .nm { opacity:.45; }
 .quick { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px; }
 .dialog select { margin-top:4px; }
 #toast { position:fixed; left:50%; bottom:80px; transform:translateX(-50%); background:#000d; border:1px solid var(--border);
@@ -547,7 +549,7 @@ function fillCard(win, c) {
   win.append(h('div', { class: 'head ' + (c.isPlayer ? 'player' : 'monster') },
     h('div', { class: 'title' },
       h('div', { class: 'name', style: `color:${c.nameColor}` }, c.name),
-      h('div', { class: 'sub' }, `Initiative ${c.initiative}` + (c.hp === 0 ? ' · À TERRE' : '') + (c.inCombat === false ? ' · hors combat' : ''))),
+      h('div', { class: 'sub' }, `🛡️ CA ${c.ac}` + (c.hp === 0 ? ' · À TERRE' : '') + (c.inCombat === false ? ' · hors combat' : ''))),
     h('button', { class: 'chip', type: 'button', onclick: () => characterDialog(c) }, '✏️'),
     h('button', { class: 'chip', type: 'button', onclick: () => confirmDialog(`Retirer ${c.name} du tableau ?`, () => { removeCharacter(c.id); commit(); }) }, '🗑️')));
   if (c.hpDetached) {
@@ -560,7 +562,8 @@ function fillCard(win, c) {
       commit(); reveal(spot);
     } }, '📌 Détacher le compteur de PV'));
   }
-  win.append(counter('🛡️ CA', String(c.ac), 'var(--shield)', d => changeAc(c.id, d)));
+  // L'initiative se règle ici ; la CA se change par la fiche (✏️) ou par une action.
+  win.append(counter('⚡ Initiative', String(c.initiative), 'var(--gold)', d => { c.initiative += d; }));
   win.append(h('button', { class: 'chip wide warm', type: 'button', onclick: () => { linkSource = c.id; render(); } }, '⚔️ Action sur…'));
 }
 function createToken(c) {
@@ -983,17 +986,20 @@ $('#bgFile').addEventListener('change', e => {
 // On choisit qui combat (et son jet d'initiative) ; les autres fenêtres ne bougent pas.
 function arrangeDialog() {
   if (!board.characters.length) return toast('Aucun personnage à ranger');
+  if (board.characters.every(c => c.hp === 0)) return toast('Tous les personnages sont à 0 PV : personne à ranger');
   const rows = board.characters.slice().sort((a, b) => b.initiative - a.initiative).map(c => {
     const check = h('input', { type: 'checkbox' });
-    check.checked = c.inCombat !== false;
+    const down = c.hp === 0;
+    check.checked = !down && c.inCombat !== false;
+    check.disabled = down;
     const ini = h('input', { type: 'number', inputmode: 'numeric', class: 'ini', value: c.initiative, 'aria-label': `Initiative de ${c.name}` });
-    return { c, check, ini, el: h('label', { class: 'pickrow' }, check,
-      h('span', { class: 'nm', style: `color:${c.nameColor}` }, c.name), h('span', { class: 'muted' }, 'Init.'), ini) };
+    return { c, check, ini, down, el: h('label', { class: 'pickrow' + (down ? ' down' : '') }, check,
+      h('span', { class: 'nm', style: `color:${c.nameColor}` }, c.name), h('span', { class: 'muted' }, down ? 'À terre · Init.' : 'Init.'), ini) };
   });
-  const setAll = test => rows.forEach(r => { r.check.checked = test(r.c); });
+  const setAll = test => rows.forEach(r => { if (!r.down) r.check.checked = test(r.c); });
   const quick = (label, test) => h('button', { class: 'chip small', type: 'button', onclick: () => setAll(test) }, label);
   const body = h('div', null,
-    h('p', { class: 'muted', style: 'margin:0 0 8px' }, 'Cochez les personnages qui combattent. Les autres fenêtres ne bougent pas.'),
+    h('p', { class: 'muted', style: 'margin:0 0 8px' }, 'Cochez les personnages qui combattent. Ceux à 0 PV et les autres fenêtres ne bougent pas.'),
     h('div', { class: 'quick' }, quick('Tous', () => true), quick('Aucun', () => false), quick('Joueurs', c => c.isPlayer), quick('Monstres', c => !c.isPlayer)),
     h('div', null, rows.map(r => r.el)));
   modal('🗂️ Ranger le combat', body, [
@@ -1001,7 +1007,7 @@ function arrangeDialog() {
     { label: 'Ranger', primary: true, onClick: () => {
       if (!rows.some(r => r.check.checked)) { toast('Cochez au moins un personnage'); return false; }
       for (const r of rows) {
-        r.c.inCombat = r.check.checked;
+        if (!r.down) r.c.inCombat = r.check.checked;   // un personnage à terre garde son choix pour plus tard
         const v = parseInt(r.ini.value);
         if (!isNaN(v)) r.c.initiative = v;
       }
@@ -1010,7 +1016,7 @@ function arrangeDialog() {
   ]);
 }
 function arrangeCombat() {
-  const fighters = board.characters.filter(c => c.inCombat !== false).sort((a, b) => b.initiative - a.initiative);
+  const fighters = board.characters.filter(c => c.inCombat !== false && c.hp > 0).sort((a, b) => b.initiative - a.initiative);
   if (!fighters.length) return toast('Cochez au moins un personnage');
   const ids = new Set(fighters.map(c => c.id)), viewW = scroller.clientWidth / view.zoom;
   // Ce qui ne combat pas reste en place : les combattants se rangent autour.

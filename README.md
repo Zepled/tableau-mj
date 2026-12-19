@@ -14,13 +14,13 @@ Pensé pour mener une partie de jeu de rôle (Donjons et Dragons) sur tablette, 
 - **Grand tableau noir** qui s'agrandit avec les fenêtres : on le fait défiler du doigt et on le zoome (de 20 % à 150 %).
 - **Plusieurs tableaux** (une salle, un combat, une séance…), chacun avec ses fenêtres, son historique et son fond.
 - **Image de fond** choisie dans la galerie de l'appareil, pour chaque tableau.
-- **Ranger le combat** : on coche les personnages qui combattent (et on peut ajuster leur jet d'initiative), puis ils se rangent de la plus haute initiative à la plus basse, sans superposition. Les autres fenêtres ne bougent pas.
+- **Ranger le combat** : on coche les personnages qui combattent (et on peut ajuster leur jet d'initiative), puis ils se rangent de la plus haute initiative à la plus basse, sans superposition. Les personnages à 0 PV ne sont pas rangés, et les autres fenêtres ne bougent pas.
 - **Copier des personnages vers un autre tableau** : on coche les personnages, on choisit le tableau d'arrivée (ou un nouveau), le nombre d'exemplaires (« Gobelin 1 », « Gobelin 2 »…) et si leurs PV sont remis au maximum. Les originaux restent en place.
 - **Tout voir** : dézoome pour afficher toutes les fenêtres d'un coup.
 
 ### Les fenêtres
 - **Personnage** : nom, couleur du pseudo (10 au choix), PV maximum, CA, jet d'initiative, joueur ou monstre, participation au combat. Déplaçable en tirant son bandeau.
-- **Compteurs de PV et de CA** avec les boutons **−** et **+** (un appui long compte pour 5).
+- **Compteurs de PV et d'initiative** avec les boutons **−** et **+** (un appui long compte pour 5). La CA est affichée dans le bandeau ; elle se modifie par la fiche (✏️) ou par une action (bonus ou malus de CA).
 - **Compteur de PV détachable** : il devient un petit jeton à poser où l'on veut.
 - **Texte** : une note déplaçable et redimensionnable (titre + contenu).
 - **Dés** : une fenêtre déplaçable qui ne bloque jamais le tableau. d4, d6, d8, d10, d12 et d20, de 1 à 20 dés, bonus ou malus, choix de qui lance. Le dé tourne et rebondit avant de s'arrêter ; réussite et échec critiques signalés sur un d20.
@@ -48,7 +48,7 @@ Les dégâts, soins, jets de dés et modifications de fiche sont en couleur. L'h
 
 Ouvrez l'adresse du site :
 
-https://zepled.github.io/tableau-mj/
+**https://TON-NOM.github.io/tableau-mj/**
 
 *(remplacez `TON-NOM` par votre nom d'utilisateur GitHub)*
 
